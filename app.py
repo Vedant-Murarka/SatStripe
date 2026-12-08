@@ -83,12 +83,13 @@ with st.sidebar:
     strength = st.slider("Correction strength", 0.1, 1.0, 0.75, 0.05)
     device_label = "CUDA GPU" if torch.cuda.is_available() else "CPU"
     st.caption(f"Inference device: {device_label}")
+    st.caption("The current checkpoint was validated on horizontal MODIS striping; vertical mode is experimental.")
 
 uploaded = st.file_uploader(
     "Choose an image",
     type=("png", "jpg", "jpeg", "tif", "tiff", "npy"),
     max_upload_size=200,
-    help="Supported: grayscale PNG/JPEG, single or multiband TIFF, and 2D NumPy arrays.",
+    help="Supported: PNG/JPEG (converted to grayscale), single or multiband TIFF, and 2D NumPy arrays.",
 )
 
 band = 1
@@ -104,7 +105,7 @@ if uploaded is not None:
             st.error(f"Could not read this TIFF: {error}")
 
 if uploaded is not None and upload_data is not None:
-    if st.button("Detect and correct striping", type="primary", use_container_width=True):
+    if st.button("Detect and correct striping", type="primary", width="stretch"):
         try:
             source = read_uploaded_image(upload_data, uploaded.name, band)
             normalized, valid, low, high = normalize_image(source)
@@ -118,10 +119,11 @@ if uploaded is not None and upload_data is not None:
 
             st.subheader("Result")
             first, second = st.columns(2)
-            first.image(np.nan_to_num(normalized), caption="Uploaded image (normalized stretch)", clamp=True, use_container_width=True)
-            second.image(np.nan_to_num(corrected), caption="CNN corrected image", clamp=True, use_container_width=True)
+            first.image(np.nan_to_num(normalized), caption="Uploaded image (normalized stretch)", clamp=True, width="stretch")
+            second.image(np.nan_to_num(corrected), caption="CNN corrected image", clamp=True, width="stretch")
+            st.caption(f"Image: {source.shape[0]} × {source.shape[1]} pixels · TIFF band selected: {band}")
 
-            figure, axes = plt.subplots(1, 2, figsize=(12, 3.4), constrained_layout=True)
+            figure, axes = plt.subplots(1, 3, figsize=(15, 3.8), constrained_layout=True)
             profile_axis = 1 if orientation == "horizontal" else 0
             line_label = "row" if orientation == "horizontal" else "column"
             row_profile = np.nanmedian(np.where(valid, normalized, np.nan), axis=profile_axis)
@@ -134,16 +136,24 @@ if uploaded is not None and upload_data is not None:
             stripe_limit = max(float(np.nanpercentile(np.abs(stripe), 99)), 1e-6)
             axes[1].imshow(stripe, cmap="RdBu_r", vmin=-stripe_limit, vmax=stripe_limit)
             axes[1].set_title("Estimated stripe correction")
-            axes[1].set_xlabel("Column")
-            axes[1].set_ylabel("Row")
-            st.pyplot(figure, use_container_width=True)
+            axes[1].set_xlabel("Sample")
+            axes[1].set_ylabel("Line")
+            axes[2].imshow(normalized, cmap="gray", vmin=0, vmax=1)
+            overlay = np.zeros((*mask.shape, 4), dtype=np.float32)
+            overlay[mask] = (1.0, 0.12, 0.08, 0.5)
+            axes[2].imshow(overlay)
+            axes[2].set_title("Candidate stripe mask")
+            axes[2].set_xlabel("Sample")
+            axes[2].set_ylabel("Line")
+            st.pyplot(figure, width="stretch")
             plt.close(figure)
 
             metric1, metric2, metric3 = st.columns(3)
-            metric1.metric("Input 10-line RMS", f"{before:.4f}%")
-            metric2.metric("Corrected 10-line RMS", f"{after:.4f}%")
+            metric1.metric("Input 10-line pattern RMS", f"{before:.4f}%")
+            metric2.metric("Corrected 10-line pattern RMS", f"{after:.4f}%")
             metric3.metric("Measured reduction", f"{change:+.1f}%")
-            st.caption(f"Detected mask coverage: {100 * mask[valid].mean():.1f}% · Input stretch: p1={low:.4g}, p99={high:.4g}")
+            st.caption(f"Candidate-mask coverage: {100 * mask[valid].mean():.1f}% · Input stretch: p1={low:.4g}, p99={high:.4g}")
+            st.caption("The candidate mask is a thresholded view of the predicted line profile, not a separately trained confidence map.")
 
             st.download_button(
                 "Download corrected PNG",
@@ -157,6 +167,22 @@ if uploaded is not None and upload_data is not None:
                 "Download corrected normalized array",
                 data=output.getvalue(),
                 file_name="dasid_corrected.npy",
+                mime="application/octet-stream",
+            )
+            mask_output = BytesIO()
+            np.save(mask_output, mask.astype(np.uint8), allow_pickle=False)
+            st.download_button(
+                "Download candidate stripe mask",
+                data=mask_output.getvalue(),
+                file_name="dasid_candidate_mask.npy",
+                mime="application/octet-stream",
+            )
+            stripe_output = BytesIO()
+            np.save(stripe_output, stripe.astype(np.float32), allow_pickle=False)
+            st.download_button(
+                "Download estimated stripe profile",
+                data=stripe_output.getvalue(),
+                file_name="dasid_stripe_estimate.npy",
                 mime="application/octet-stream",
             )
             st.info("The downloads contain a display-normalized result. GeoTIFF georeferencing and original radiance units are not retained.")

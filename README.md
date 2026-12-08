@@ -9,7 +9,7 @@ Install the requirements in the project environment, then launch the Streamlit i
     .venv\Scripts\python.exe -m pip install -r requirements.txt
     .venv\Scripts\python.exe -m streamlit run app.py
 
-Upload a grayscale PNG/JPEG, TIFF band, or 2D `.npy` array. Select the stripe direction and correction strength; the app displays the input, corrected image, estimated stripe profile, and a 10-line RMS diagnostic. Downloads are normalized PNG/NumPy outputs; GeoTIFF georeferencing and original radiance units are not preserved. Keep in mind that the RMS indicator is not a clean-reference accuracy score.
+Upload a grayscale PNG/JPEG, TIFF band, or 2D `.npy` array. Select the stripe direction and correction strength; the app displays the input, corrected image, estimated stripe profile, candidate mask, and a 10-line RMS diagnostic. The checkpoint was validated on horizontal MODIS striping; vertical mode is experimental. Downloads are normalized PNG/NumPy outputs; GeoTIFF georeferencing and original radiance units are not preserved. The candidate mask is a threshold on the predicted profile, and the RMS indicator is not a clean-reference accuracy score.
 
 ## Data preparation
 
