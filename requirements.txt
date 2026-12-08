@@ -1,0 +1,8 @@
+numpy
+rasterio
+h5py
+torch
+matplotlib
+Pillow
+streamlit>=1.55,<2
+pyhdf==0.11.7
