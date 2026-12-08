@@ -2,6 +2,8 @@
 
 A CNN project for detecting and correcting repeating line artifacts in single-band satellite imagery. The current model targets a 10-line periodic pattern; it is an experimental research prototype, not a general-purpose image restoration system.
 
+See [PROJECT_REPORT.md](PROJECT_REPORT.md) for the model setup, dataset details, evaluation metrics, recorded results, and limitations.
+
 ## Run the web app
 
 Install the requirements in the project environment, then launch the Streamlit interface:
