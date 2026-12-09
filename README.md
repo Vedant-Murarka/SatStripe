@@ -77,6 +77,15 @@ This experimental profile CNN projects its correction onto a zero-mean 10-line r
     $env:PYTHONPATH = "src"
     python scripts/train_periodic_profile.py --epochs 40 --batch-size 8 --patch-size 120 --output checkpoints/destriping_periodic_profile.pt
 
+## Known-reference synthetic benchmark and fine-tuning
+
+Run the reproducible benchmark below after preparing the three MODIS scenes. It fine-tunes a separate checkpoint using the 2018 scene's real MODIS backgrounds with known injected 10-row stripe profiles, uses 2021 for validation and correction-strength selection, and reserves 2024 for held-out testing. The unmodified 2024 image is the reference for the injected perturbation; it is not verified stripe-free ground truth. The run reports MAE, RMSE, PSNR, global SSIM, and stripe-profile MAE. It also saves per-strength CSVs and a comparison figure.
+
+    $env:PYTHONPATH = "src"
+    python scripts/benchmark_and_finetune.py --epochs 20 --samples 1024 --test-samples 100
+
+The fine-tuned checkpoint is saved as `checkpoints/destriping_periodic_profile_finetuned.pt` and appears in the app's checkpoint selector. The script keeps the original checkpoint intact. Current held-out results show improvement on average, but the weakest synthetic stripe level can be overcorrected; do not treat this small semi-synthetic benchmark as proof of real-world restoration accuracy.
+
 Run inference on every prepared MODIS scene, then compare eight swath tiles and scene-change indicators. These are exploratory no-reference measures, not accuracy scores:
 
     $env:PYTHONPATH = "src"

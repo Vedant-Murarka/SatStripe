@@ -225,3 +225,47 @@ The detailed result tables are in these CSVs:
 
 Additional project descriptions: `README.md`, `MODEL_CARD.md`, and `DATASETS.md`.
 
+## 10. Controlled benchmark and fine-tuning experiment
+
+### Protocol
+
+To get a measurable benchmark with known injected corrections, the periodic CNN was fine-tuned using synthetic 10-row stripe profiles added to median profiles from real MODIS scenes. The scene split was by acquisition:
+
+| Role | Scene | Use |
+|---|---|---|
+| Training | 2018 granule | Real MODIS line-profile backgrounds with randomly generated 10-phase stripe profiles |
+| Validation | 2021 granule | Select the best fine-tuning epoch and correction strength |
+| Held-out test | 2024 granule | Test only; not used to train or select correction strength |
+
+Fine-tuning started from `checkpoints/destriping_periodic_profile.pt` and used 20 epochs, 1,024 generated training samples per epoch, batch size 32, AdamW, and learning rate 0.0001. Stripe peak amplitudes were 0.004–0.035 of normalized range during training. The held-out evaluation used 100 balanced examples, 25 each at amplitudes 0.006, 0.012, 0.020, and 0.030. Stripe profiles were zero-mean 10-phase patterns; 25% used a single-phase outlier and the rest used random phase offsets. Evaluation used the app's p1–p99 input stretch and the app's default correction strength of 0.75.
+
+The “reference” was the unmodified 2024 MODIS image before the synthetic stripes were added. That image is not verified clean ground truth and may contain native sensor or scene effects. The benchmark measures recovery of the injected perturbation while returning to that specific background, not general restoration quality. The stripe patterns were synthetic even though the backgrounds were real satellite observations.
+
+### Held-out results at correction strength 0.75
+
+Means across the 100 held-out perturbations:
+
+| Method | MAE | RMSE | PSNR | Global SSIM | Stripe-profile MAE |
+|---|---:|---:|---:|---:|---:|
+| Striped input | 0.006558 | 0.008317 | 43.19 dB | 0.999504 | 0.006695 |
+| Existing periodic CNN | 0.004033 | 0.004780 | 46.53 dB | 0.999873 | 0.004010 |
+| Phase-only baseline | 0.004018 | 0.004816 | 46.48 dB | 0.999871 | 0.003998 |
+| Fine-tuned periodic CNN | **0.003767** | **0.004467** | **47.28 dB** | **0.999885** | **0.003757** |
+
+Relative to the existing CNN at this setting, fine-tuning reduced mean MAE by about 6.6% and raised PSNR by about 0.75 dB. The fine-tuned CNN was only slightly better than the phase baseline on these aggregate metrics.
+
+### Strength-level result and caveat
+
+| Injected peak amplitude | Input MAE | Fine-tuned CNN MAE | Outcome vs input |
+|---:|---:|---:|---|
+| 0.006 | 0.002325 | 0.003022 | Worse; weak stripes were overcorrected |
+| 0.012 | 0.004980 | 0.003438 | Improved |
+| 0.020 | 0.007924 | 0.003887 | Improved |
+| 0.030 | 0.011003 | 0.004721 | Improved |
+
+This is not a reliable detector for all stripe strengths: the fine-tuned model harms the weakest cases, and the strongest-level result is slightly worse than the existing CNN. The fine-tuned checkpoint is available for inspection in the app but should remain an experimental option, not a replacement for the original by default.
+
+Validation selected correction strength 1.0 when minimizing mean MAE over the validation perturbations; the app continues to start at its conservative 0.75 setting. The validation strength scores are in `outputs/synthetic_benchmark_tuned/validation_strength_sweep.csv`. Held-out results at 1.0 are in `outputs/synthetic_benchmark_tuned/heldout_synthetic_summary.csv`; the app-default 0.75 result is in `outputs/synthetic_benchmark_strength075/heldout_synthetic_summary.csv` and its per-amplitude breakdown is in `outputs/synthetic_benchmark_strength075/heldout_synthetic_by_strength.csv`.
+
+The benchmark and fine-tuning workflow is implemented in `scripts/benchmark_and_finetune.py`. It can be rerun as described in `README.md`.
+

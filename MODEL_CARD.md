@@ -18,3 +18,5 @@ Trained on profile residuals from MODIS bands 27–29 in the Mendeley destriping
 ## Checkpoint
 
 `checkpoints/destriping_periodic_profile.pt` is included so the Streamlit demo can run immediately after installing the requirements.
+
+An experimental fine-tuned checkpoint, `checkpoints/destriping_periodic_profile_finetuned.pt`, is also available in the app selector. It was fine-tuned on synthetic 10-line offsets added to real 2018 MODIS scene profiles, validated on the 2021 scene, and benchmarked on synthetic perturbations over the 2024 scene. Aggregate held-out MAE improved over the original checkpoint at correction strength 0.75, but the fine-tuned model worsened the weakest stripe-strength group and slightly underperformed the original model on the strongest group. Keep the original checkpoint as the default until broader testing is done. The benchmark details are in `PROJECT_REPORT.md`.

@@ -4,4 +4,7 @@ __pycache__/
 data/
 checkpoints/*
 !checkpoints/destriping_periodic_profile.pt
+!checkpoints/destriping_periodic_profile_finetuned.pt
 outputs/
+assets/
+figures/
